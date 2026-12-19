@@ -321,11 +321,16 @@ h2 {
   content: "● ";
 }
 
-.spot.is-unavailable,
-.spot.is-reserved {
+.spot.is-unavailable {
   border-color: #d4d8d4;
   background: #e7e9e6;
   color: #7c8580;
+}
+
+.spot.is-reserved {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #85501f;
 }
 
 .central-alley {
