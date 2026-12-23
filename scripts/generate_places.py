@@ -7,9 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data" / "brocante-boulevard-martin.kml"
 OUTPUT = ROOT / "places.js"
 NAMESPACE = {"k": "http://www.opengis.net/kml/2.2"}
-WIDTH = 700
-HEIGHT = 1000
-PADDING = 60
+
+
+def average(values):
+    return sum(values) / len(values)
 
 
 def read_places(root):
@@ -38,59 +39,105 @@ def read_places(root):
     return places
 
 
-def project_places(places):
-    point_count = sum(len(place["geoPoints"]) for place in places)
-    mean_latitude = sum(
-        latitude for place in places for _, latitude in place["geoPoints"]
-    ) / point_count
-    longitude_scale = math.cos(math.radians(mean_latitude))
-    projected = []
-    for place in places:
-        points = [
-            (longitude * longitude_scale, latitude)
-            for longitude, latitude in place["geoPoints"]
-        ]
-        projected.append((place, points))
+def edge_measurements(place):
+    points = place["xy"]
+    edges = []
+    for index, (x1, y1) in enumerate(points):
+        x2, y2 = points[(index + 1) % len(points)]
+        delta_x = x2 - x1
+        delta_y = y2 - y1
+        edges.append((math.hypot(delta_x, delta_y), math.atan2(delta_y, delta_x)))
+    longest = max(edges, key=lambda edge: edge[0])
+    shortest = min(edges, key=lambda edge: edge[0])
+    return longest, shortest
 
-    all_points = [point for _, points in projected for point in points]
-    min_x = min(point[0] for point in all_points)
-    max_x = max(point[0] for point in all_points)
-    min_y = min(point[1] for point in all_points)
-    max_y = max(point[1] for point in all_points)
-    scale = min(
-        (WIDTH - 2 * PADDING) / (max_x - min_x),
-        (HEIGHT - 2 * PADDING) / (max_y - min_y),
+
+def project_places(places):
+    mean_latitude = average(
+        [latitude for place in places for _, latitude in place["geoPoints"]]
     )
-    offset_x = (WIDTH - (max_x - min_x) * scale) / 2
-    offset_y = (HEIGHT - (max_y - min_y) * scale) / 2
+    mean_longitude = average(
+        [longitude for place in places for longitude, _ in place["geoPoints"]]
+    )
+    meters_per_degree_latitude = 111320
+    meters_per_degree_longitude = 111320 * math.cos(math.radians(mean_latitude))
+
+    def to_meters(point):
+        longitude, latitude = point
+        return (
+            (longitude - mean_longitude) * meters_per_degree_longitude,
+            (latitude - mean_latitude) * meters_per_degree_latitude,
+        )
+
+    def to_geographic(point):
+        x, y = point
+        return (
+            mean_longitude + x / meters_per_degree_longitude,
+            mean_latitude + y / meters_per_degree_latitude,
+        )
+
+    for place in places:
+        place["xy"] = [to_meters(point) for point in place["geoPoints"]]
+        place["center_xy"] = (
+            average([x for x, _ in place["xy"]]),
+            average([y for _, y in place["xy"]]),
+        )
+
+    zones = {}
+    for place in places:
+        zones.setdefault(place["zone"], []).append(place)
+
+    zone_settings = {}
+    for zone, zone_places in zones.items():
+        measurements = [edge_measurements(place) for place in zone_places]
+        vectors = [
+            (math.cos(2 * longest[1]), math.sin(2 * longest[1]))
+            for longest, _ in measurements
+        ]
+        angle = 0.5 * math.atan2(
+            average([vector[1] for vector in vectors]),
+            average([vector[0] for vector in vectors]),
+        )
+        zone_settings[zone] = {
+            "angle": angle,
+            "length": average([longest[0] for longest, _ in measurements]),
+            "width": average([shortest[0] for _, shortest in measurements]),
+        }
 
     result = []
-    for place, points in projected:
-        svg_points = [
+    for place in places:
+        settings = zone_settings[place["zone"]]
+        angle = settings["angle"]
+        along = (math.cos(angle), math.sin(angle))
+        across = (-math.sin(angle), math.cos(angle))
+        center_x, center_y = place["center_xy"]
+        half_length = settings["length"] / 2
+        half_width = settings["width"] / 2
+        corners = [
             (
-                offset_x + (x - min_x) * scale,
-                offset_y + (max_y - y) * scale,
+                center_x + along[0] * half_length + across[0] * half_width,
+                center_y + along[1] * half_length + across[1] * half_width,
+            ),
+            (
+                center_x + along[0] * half_length - across[0] * half_width,
+                center_y + along[1] * half_length - across[1] * half_width,
+            ),
+            (
+                center_x - along[0] * half_length - across[0] * half_width,
+                center_y - along[1] * half_length - across[1] * half_width,
+            ),
+            (
+                center_x - along[0] * half_length + across[0] * half_width,
+                center_y - along[1] * half_length + across[1] * half_width,
+            ),
+        ]
+        coordinates = []
+        for corner in corners:
+            longitude, latitude = to_geographic(corner)
+            coordinates.append(
+                {"lat": round(latitude, 7), "lng": round(longitude, 7)}
             )
-            for x, y in points
-        ]
-        label_x = sum(point[0] for point in svg_points) / len(svg_points)
-        label_y = sum(point[1] for point in svg_points) / len(svg_points)
-        coordinates = [
-            {"lat": round(latitude, 7), "lng": round(longitude, 7)}
-            for longitude, latitude in place["geoPoints"]
-        ]
-        center = {
-            "lat": round(
-                sum(latitude for _, latitude in place["geoPoints"])
-                / len(place["geoPoints"]),
-                7,
-            ),
-            "lng": round(
-                sum(longitude for longitude, _ in place["geoPoints"])
-                / len(place["geoPoints"]),
-                7,
-            ),
-        }
+        center_longitude, center_latitude = to_geographic(place["center_xy"])
         result.append(
             {
                 "id": place["id"],
@@ -98,9 +145,10 @@ def project_places(places):
                 "description": place["description"],
                 "zone": place["zone"],
                 "coordinates": coordinates,
-                "center": center,
-                "points": [[round(x, 2), round(y, 2)] for x, y in svg_points],
-                "label": [round(label_x, 2), round(label_y, 2)],
+                "center": {
+                    "lat": round(center_latitude, 7),
+                    "lng": round(center_longitude, 7),
+                },
             }
         )
     return result
@@ -111,8 +159,6 @@ def main():
     places = project_places(read_places(root))
     map_data = {
         "name": root.findtext(".//k:Document/k:name", namespaces=NAMESPACE),
-        "width": WIDTH,
-        "height": HEIGHT,
         "places": places,
     }
     OUTPUT.write_text(
@@ -121,7 +167,7 @@ def main():
         + ";\n",
         encoding="utf-8",
     )
-    print(f"Generated {len(places)} places in {OUTPUT}")
+    print(f"Generated {len(places)} rectangular places in {OUTPUT}")
 
 
 if __name__ == "__main__":

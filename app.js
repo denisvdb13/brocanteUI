@@ -1,10 +1,8 @@
 const reservations = [];
 const unavailablePlaceIds = new Set();
 const placeById = new Map(brocanteMap.places.map((place) => [place.id, place]));
-const mapElements = new Map();
 const leafletPolygons = new Map();
 const leafletMarkers = new Map();
-const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 const emailTemplates = {
   validation: {
@@ -20,7 +18,6 @@ const emailTemplates = {
 const successTemplate =
   'Votre réservation a bien été enregistrée et est en cours de validation par un responsable.';
 
-const mapSvg = document.getElementById('brocante-map');
 const leafletMapElement = document.getElementById('leaflet-map');
 const mapStatus = document.getElementById('map-status');
 const overlay = document.getElementById('overlay');
@@ -76,99 +73,8 @@ function createDraft(placeId) {
   };
 }
 
-function createSvgElement(tag, attributes = {}) {
-  const element = document.createElementNS(SVG_NAMESPACE, tag);
-  Object.entries(attributes).forEach(([name, value]) => {
-    element.setAttribute(name, String(value));
-  });
-  return element;
-}
-
-function buildMap() {
-  mapSvg.innerHTML = '';
-  mapSvg.setAttribute('viewBox', `0 0 ${brocanteMap.width} ${brocanteMap.height}`);
-
-  const title = createSvgElement('title');
-  title.textContent = brocanteMap.name;
-  mapSvg.appendChild(title);
-
-  const description = createSvgElement('desc');
-  description.textContent =
-    'Plan interactif des emplacements. Chaque polygone représente un emplacement réservable.';
-  mapSvg.appendChild(description);
-
-  const alleyX = brocanteMap.width / 2;
-  const alley = createSvgElement('line', {
-    class: 'map-alley',
-    x1: alleyX,
-    y1: 50,
-    x2: alleyX,
-    y2: brocanteMap.height - 50,
-  });
-  mapSvg.appendChild(alley);
-
-  const alleyLabel = createSvgElement('text', {
-    class: 'map-alley-label',
-    x: alleyX,
-    y: brocanteMap.height / 2,
-    transform: `rotate(-90 ${alleyX} ${brocanteMap.height / 2})`,
-  });
-  alleyLabel.textContent = 'Boulevard Martin';
-  mapSvg.appendChild(alleyLabel);
-
-  const zones = [...new Set(brocanteMap.places.map((place) => place.zone))];
-  zones.forEach((zone) => {
-    const zonePlaces = brocanteMap.places.filter((place) => place.zone === zone);
-    const x =
-      zonePlaces.reduce((total, place) => total + place.label[0], 0) / zonePlaces.length;
-    const y = Math.max(24, Math.min(...zonePlaces.map((place) => place.label[1])) - 25);
-    const label = createSvgElement('text', { class: 'zone-label', x, y });
-    label.textContent = zone;
-    mapSvg.appendChild(label);
-  });
-
-  const placesGroup = createSvgElement('g');
-  brocanteMap.places.forEach((place) => {
-    const group = createSvgElement('g', { class: 'place', 'data-place': place.id });
-    const polygon = createSvgElement('polygon', {
-      class: 'spot',
-      points: place.points.map((point) => point.join(',')).join(' '),
-      tabindex: '0',
-      role: 'button',
-      'aria-label': `Emplacement ${place.id}, ${place.description}`,
-      'aria-pressed': 'false',
-      'aria-disabled': 'false',
-    });
-    const polygonTitle = createSvgElement('title');
-    polygonTitle.textContent = `${place.id} — ${place.description}`;
-    polygon.appendChild(polygonTitle);
-    polygon.addEventListener('click', () => handleSpotClick(place.id));
-    polygon.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        handleSpotClick(place.id);
-      }
-    });
-
-    const label = createSvgElement('text', {
-      class: 'spot-label',
-      x: place.label[0],
-      y: place.label[1],
-      'aria-hidden': 'true',
-    });
-    label.textContent = place.id;
-
-    group.appendChild(polygon);
-    group.appendChild(label);
-    placesGroup.appendChild(group);
-    mapElements.set(place.id, { group, polygon, label });
-  });
-  mapSvg.appendChild(placesGroup);
-}
-
-function showMapFallback(message) {
+function showMapError(message) {
   leafletMapElement.hidden = true;
-  mapSvg.hidden = false;
   mapStatus.textContent = message;
   mapStatus.hidden = false;
 }
@@ -295,14 +201,13 @@ function initializeLeafletMap() {
   }
 
   if (!window.L) {
-    showMapFallback(
-      'Leaflet ne peut pas être chargé. Le plan SVG de secours est affiché.'
+    showMapError(
+      'Leaflet ne peut pas être chargé. Impossible d’afficher la carte Esri.'
     );
     return;
   }
 
   leafletMapElement.hidden = false;
-  mapSvg.hidden = true;
   mapStatus.hidden = true;
   createLeafletOverlay();
 }
@@ -338,23 +243,6 @@ function showToast(message) {
 }
 
 function renderMap() {
-  brocanteMap.places.forEach((place) => {
-    const elements = mapElements.get(place.id);
-    const unavailable = unavailablePlaceIds.has(place.id);
-    const reserved = isPlaceReserved(place.id);
-    const pending = Boolean(draft?.pending && draft.savedSpots.includes(place.id));
-    const selected = Boolean(draft?.spots.includes(place.id));
-    const disabled = unavailable || reserved;
-
-    elements.group.classList.toggle('is-unavailable', unavailable);
-    elements.group.classList.toggle('is-reserved', reserved);
-    elements.group.classList.toggle('is-pending', pending);
-    elements.group.classList.toggle('is-selected', selected && !pending && !reserved);
-    elements.polygon.setAttribute('aria-pressed', String(selected));
-    elements.polygon.setAttribute('aria-disabled', String(disabled));
-    elements.polygon.setAttribute('tabindex', disabled ? '-1' : '0');
-  });
-
   updateLeafletMapStyles();
 
   if (draft?.pending) {
@@ -367,7 +255,7 @@ function renderMap() {
     )}. Finalisez le formulaire pour confirmer votre demande.`;
   } else {
     mapHint.textContent =
-      'Cliquez sur un emplacement du plan pour commencer votre réservation.';
+      'Cliquez sur un rectangle de la carte pour commencer votre réservation.';
   }
 }
 
@@ -653,7 +541,6 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-buildMap();
 renderMap();
 renderReservations();
 initializeLeafletMap();

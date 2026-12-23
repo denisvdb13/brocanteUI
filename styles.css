@@ -263,93 +263,6 @@ h2 {
   line-height: 1.5;
 }
 
-.brocante-map {
-  display: block;
-  width: 100%;
-  max-width: 700px;
-  height: auto;
-  aspect-ratio: 7 / 10;
-  margin: 0 auto;
-  background:
-    linear-gradient(rgba(31, 106, 77, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(31, 106, 77, 0.035) 1px, transparent 1px),
-    #f2f5ef;
-  background-size: 24px 24px;
-}
-
-.zone-label {
-  fill: var(--muted);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-anchor: middle;
-  text-transform: uppercase;
-}
-
-.map-alley {
-  stroke: #cbd5cc;
-  stroke-width: 2;
-  stroke-dasharray: 8 10;
-}
-
-.map-alley-label {
-  fill: #91a097;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-anchor: middle;
-}
-
-.spot {
-  fill: var(--surface);
-  stroke: var(--primary);
-  stroke-width: 2;
-  cursor: pointer;
-  transition: fill 160ms ease, stroke 160ms ease, stroke-width 160ms ease;
-}
-
-.spot[aria-disabled="false"]:hover,
-.spot[aria-disabled="false"]:focus-visible {
-  fill: var(--primary-soft);
-  stroke: var(--primary-dark);
-  outline: none;
-}
-
-.spot[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
-.place.is-selected .spot,
-.place.is-pending .spot,
-.place.is-reserved .spot {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-.place.is-unavailable .spot {
-  fill: #e7e9e6;
-  stroke: #d4d8d4;
-}
-
-.spot-label {
-  fill: var(--primary-dark);
-  font-size: 11px;
-  font-weight: 800;
-  text-anchor: middle;
-  pointer-events: none;
-}
-
-.place.is-selected .spot-label,
-.place.is-pending .spot-label,
-.place.is-reserved .spot-label {
-  fill: #85501f;
-}
-
-.place.is-unavailable .spot-label {
-  fill: #7c8580;
-}
-
 .place-marker {
   display: grid;
   place-items: center;
@@ -795,10 +708,6 @@ h2 {
 
   .leaflet-map {
     height: 600px;
-  }
-
-  .brocante-map {
-    min-width: 560px;
   }
 
   .sidebar {
