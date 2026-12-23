@@ -1,5 +1,8 @@
-const unavailablePlaces = new Set([3, 6]);
 const reservations = [];
+const unavailablePlaceIds = new Set();
+const placeById = new Map(brocanteMap.places.map((place) => [place.id, place]));
+const mapElements = new Map();
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 const emailTemplates = {
   validation: {
@@ -15,7 +18,7 @@ const emailTemplates = {
 const successTemplate =
   'Votre réservation a bien été enregistrée et est en cours de validation par un responsable.';
 
-const placeButtons = [...document.querySelectorAll('.spot[data-place]')];
+const mapSvg = document.getElementById('brocante-map');
 const overlay = document.getElementById('overlay');
 const overlayContent = document.getElementById('overlay-content');
 const mapHint = document.getElementById('map-hint');
@@ -40,31 +43,122 @@ function escapeHtml(value) {
   });
 }
 
-function formatPlaceNumbers(places) {
-  return [...places]
-    .sort((a, b) => a - b)
-    .map((place) => `n° ${place}`)
-    .join(', ');
+function comparePlaceIds(a, b) {
+  return a.localeCompare(b, undefined, { numeric: true });
+}
+
+function formatPlaceList(places) {
+  return [...places].sort(comparePlaceIds).join(', ');
 }
 
 function formatPlaceLabel(places) {
-  const label = formatPlaceNumbers(places);
+  const label = formatPlaceList(places);
   return places.length > 1 ? `les emplacements ${label}` : `l’emplacement ${label}`;
 }
 
-function isPlaceReserved(place) {
-  return reservations.some((reservation) => reservation.spots.includes(place));
+function isPlaceReserved(placeId) {
+  return reservations.some((reservation) => reservation.spots.includes(placeId));
 }
 
-function createDraft(place) {
+function createDraft(placeId) {
   return {
-    spots: [place],
+    spots: [placeId],
     savedSpots: [],
     nom: '',
     prenom: '',
     email: '',
     pending: false,
   };
+}
+
+function createSvgElement(tag, attributes = {}) {
+  const element = document.createElementNS(SVG_NAMESPACE, tag);
+  Object.entries(attributes).forEach(([name, value]) => {
+    element.setAttribute(name, String(value));
+  });
+  return element;
+}
+
+function buildMap() {
+  mapSvg.innerHTML = '';
+  mapSvg.setAttribute('viewBox', `0 0 ${brocanteMap.width} ${brocanteMap.height}`);
+
+  const title = createSvgElement('title');
+  title.textContent = brocanteMap.name;
+  mapSvg.appendChild(title);
+
+  const description = createSvgElement('desc');
+  description.textContent =
+    'Plan interactif des emplacements. Chaque polygone représente un emplacement réservable.';
+  mapSvg.appendChild(description);
+
+  const alleyX = brocanteMap.width / 2;
+  const alley = createSvgElement('line', {
+    class: 'map-alley',
+    x1: alleyX,
+    y1: 50,
+    x2: alleyX,
+    y2: brocanteMap.height - 50,
+  });
+  mapSvg.appendChild(alley);
+
+  const alleyLabel = createSvgElement('text', {
+    class: 'map-alley-label',
+    x: alleyX,
+    y: brocanteMap.height / 2,
+    transform: `rotate(-90 ${alleyX} ${brocanteMap.height / 2})`,
+  });
+  alleyLabel.textContent = 'Boulevard Martin';
+  mapSvg.appendChild(alleyLabel);
+
+  const zones = [...new Set(brocanteMap.places.map((place) => place.zone))];
+  zones.forEach((zone) => {
+    const zonePlaces = brocanteMap.places.filter((place) => place.zone === zone);
+    const x =
+      zonePlaces.reduce((total, place) => total + place.label[0], 0) / zonePlaces.length;
+    const y = Math.max(24, Math.min(...zonePlaces.map((place) => place.label[1])) - 25);
+    const label = createSvgElement('text', { class: 'zone-label', x, y });
+    label.textContent = zone;
+    mapSvg.appendChild(label);
+  });
+
+  const placesGroup = createSvgElement('g');
+  brocanteMap.places.forEach((place) => {
+    const group = createSvgElement('g', { class: 'place', 'data-place': place.id });
+    const polygon = createSvgElement('polygon', {
+      class: 'spot',
+      points: place.points.map((point) => point.join(',')).join(' '),
+      tabindex: '0',
+      role: 'button',
+      'aria-label': `Emplacement ${place.id}, ${place.description}`,
+      'aria-pressed': 'false',
+      'aria-disabled': 'false',
+    });
+    const polygonTitle = createSvgElement('title');
+    polygonTitle.textContent = `${place.id} — ${place.description}`;
+    polygon.appendChild(polygonTitle);
+    polygon.addEventListener('click', () => handleSpotClick(place.id));
+    polygon.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        handleSpotClick(place.id);
+      }
+    });
+
+    const label = createSvgElement('text', {
+      class: 'spot-label',
+      x: place.label[0],
+      y: place.label[1],
+      'aria-hidden': 'true',
+    });
+    label.textContent = place.id;
+
+    group.appendChild(polygon);
+    group.appendChild(label);
+    placesGroup.appendChild(group);
+    mapElements.set(place.id, { group, polygon, label });
+  });
+  mapSvg.appendChild(placesGroup);
 }
 
 function showOverlay() {
@@ -98,45 +192,34 @@ function showToast(message) {
 }
 
 function renderMap() {
-  placeButtons.forEach((button) => {
-    const place = Number(button.dataset.place);
-    const unavailable = unavailablePlaces.has(place);
-    const reserved = isPlaceReserved(place);
-    const pending = Boolean(draft?.pending && draft.savedSpots.includes(place));
-    const selected = Boolean(draft?.spots.includes(place));
-    const status = button.querySelector('.spot-status');
+  brocanteMap.places.forEach((place) => {
+    const elements = mapElements.get(place.id);
+    const unavailable = unavailablePlaceIds.has(place.id);
+    const reserved = isPlaceReserved(place.id);
+    const pending = Boolean(draft?.pending && draft.savedSpots.includes(place.id));
+    const selected = Boolean(draft?.spots.includes(place.id));
+    const disabled = unavailable || reserved;
 
-    button.classList.toggle('is-unavailable', unavailable);
-    button.classList.toggle('is-reserved', reserved);
-    button.classList.toggle('is-pending', pending);
-    button.classList.toggle('is-selected', selected && !pending);
-    button.disabled = unavailable || reserved;
-    button.setAttribute('aria-pressed', String(selected));
-
-    if (unavailable) {
-      status.textContent = 'Indisponible';
-    } else if (reserved) {
-      status.textContent = 'En validation';
-    } else if (pending) {
-      status.textContent = 'En attente';
-    } else if (selected) {
-      status.textContent = 'Sélectionnée';
-    } else {
-      status.textContent = 'Disponible';
-    }
+    elements.group.classList.toggle('is-unavailable', unavailable);
+    elements.group.classList.toggle('is-reserved', reserved);
+    elements.group.classList.toggle('is-pending', pending);
+    elements.group.classList.toggle('is-selected', selected && !pending && !reserved);
+    elements.polygon.setAttribute('aria-pressed', String(selected));
+    elements.polygon.setAttribute('aria-disabled', String(disabled));
+    elements.polygon.setAttribute('tabindex', disabled ? '-1' : '0');
   });
 
   if (draft?.pending) {
-    mapHint.textContent = `La sélection ${formatPlaceNumbers(
+    mapHint.textContent = `La sélection ${formatPlaceList(
       draft.savedSpots
     )} est en attente de confirmation. Cliquez sur une autre place pour l’ajouter ou sur une place en attente pour modifier la demande.`;
   } else if (draft) {
-    mapHint.textContent = `Sélection en cours : ${formatPlaceNumbers(
+    mapHint.textContent = `Sélection en cours : ${formatPlaceList(
       draft.spots
     )}. Finalisez le formulaire pour confirmer votre demande.`;
   } else {
     mapHint.textContent =
-      'Cliquez sur un emplacement numéroté pour commencer votre réservation.';
+      'Cliquez sur un emplacement du plan pour commencer votre réservation.';
   }
 }
 
@@ -154,7 +237,7 @@ function renderReservations() {
       (reservation) => `
         <article class="reservation-item">
           <div>
-            <strong>${escapeHtml(formatPlaceNumbers(reservation.spots))}</strong>
+            <strong>${escapeHtml(formatPlaceList(reservation.spots))}</strong>
             <small>${escapeHtml(reservation.prenom)} ${escapeHtml(reservation.nom)} · ${escapeHtml(
               reservation.email
             )}</small>
@@ -174,7 +257,7 @@ function renderForm() {
     </p>
     <div class="selected-places" aria-label="Emplacements sélectionnés">
       ${draft.spots
-        .map((place) => `<span class="place-chip">Emplacement n° ${place}</span>`)
+        .map((place) => `<span class="place-chip">Emplacement ${escapeHtml(place)}</span>`)
         .join('')}
     </div>
     <form id="reservation-form">
@@ -234,7 +317,7 @@ function renderRecap() {
     <dl class="recap-list">
       <div>
         <dt>Emplacement(s)</dt>
-        <dd>${escapeHtml(formatPlaceNumbers(draft.spots))}</dd>
+        <dd>${escapeHtml(formatPlaceList(draft.spots))}</dd>
       </div>
       <div>
         <dt>Nom</dt>
@@ -277,7 +360,7 @@ function renderSuccess(reservation, email) {
     <dl class="recap-list">
       <div>
         <dt>Emplacement(s)</dt>
-        <dd>${escapeHtml(formatPlaceNumbers(reservation.spots))}</dd>
+        <dd>${escapeHtml(formatPlaceList(reservation.spots))}</dd>
       </div>
       <div>
         <dt>Statut</dt>
@@ -306,18 +389,16 @@ function updateDraftFromForm(form) {
   draft.email = String(data.get('email') || '').trim();
 }
 
-function handleSpotClick(button) {
-  const place = Number(button.dataset.place);
-
-  if (unavailablePlaces.has(place) || isPlaceReserved(place)) {
+function handleSpotClick(placeId) {
+  if (!placeById.has(placeId) || unavailablePlaceIds.has(placeId) || isPlaceReserved(placeId)) {
     return;
   }
 
   if (!draft) {
-    draft = createDraft(place);
-  } else if (!draft.spots.includes(place)) {
-    draft.spots.push(place);
-    draft.spots.sort((a, b) => a - b);
+    draft = createDraft(placeId);
+  } else if (!draft.spots.includes(placeId)) {
+    draft.spots.push(placeId);
+    draft.spots.sort(comparePlaceIds);
   }
 
   renderMap();
@@ -334,7 +415,7 @@ function handleAdditionalPlace() {
   draft.savedSpots = [...draft.spots];
   draft.pending = true;
 
-  const selectedPlaces = formatPlaceNumbers(draft.savedSpots);
+  const selectedPlaces = formatPlaceList(draft.savedSpots);
   closeOverlay();
   renderMap();
   showToast(
@@ -343,9 +424,13 @@ function handleAdditionalPlace() {
 }
 
 function handleFinalConfirmation() {
+  if (!draft) {
+    return;
+  }
+
   const reservation = {
     id: `mock-${Date.now()}`,
-    spots: [...draft.spots].sort((a, b) => a - b),
+    spots: [...draft.spots].sort(comparePlaceIds),
     nom: draft.nom,
     prenom: draft.prenom,
     email: draft.email,
@@ -379,10 +464,6 @@ function cancelOverlay() {
   closeOverlay();
   renderMap();
 }
-
-placeButtons.forEach((button) => {
-  button.addEventListener('click', () => handleSpotClick(button));
-});
 
 overlayContent.addEventListener('submit', (event) => {
   if (event.target.id !== 'reservation-form') {
@@ -424,5 +505,6 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+buildMap();
 renderMap();
 renderReservations();

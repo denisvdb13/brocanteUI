@@ -27,8 +27,8 @@
         <p class="eyebrow">Plan interactif</p>
         <h1 id="page-title">Réservez votre emplacement</h1>
         <p class="intro-text">
-          Sélectionnez une place disponible sur le plan, renseignez vos informations puis
-          envoyez votre demande de réservation.
+          Sélectionnez un ou plusieurs emplacements directement sur le plan, renseignez vos
+          informations puis envoyez votre demande de réservation.
         </p>
       </section>
 
@@ -41,92 +41,30 @@
           <div class="card-header">
             <div>
               <p class="section-kicker">Plan du site</p>
-              <h2 id="plan-title">Emplacements de brocante</h2>
+              <h2 id="plan-title">Brocante — boulevard Martin</h2>
             </div>
             <div class="legend" aria-label="Légende du plan">
               <span><i class="legend-dot available"></i>Disponible</span>
-              <span><i class="legend-dot pending"></i>En attente</span>
+              <span><i class="legend-dot pending"></i>En attente / validation</span>
               <span><i class="legend-dot unavailable"></i>Indisponible</span>
             </div>
           </div>
 
-          <div class="plan-canvas" aria-label="Plan simplifié des emplacements">
-            <div class="plan-entry">
-              <span aria-hidden="true">↗</span>
-              Entrée du site
+          <div class="map-canvas">
+            <div class="map-toolbar">
+              <span>69 emplacements · 4 x 2 m</span>
+              <span>Plan généré depuis le KML</span>
             </div>
-
-            <div class="plan-zone">
-              <div class="zone-label">Zone A</div>
-              <div class="spot-row">
-                <button type="button" class="spot" data-place="1" aria-pressed="false">
-                  <span class="spot-number">1</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-                <button type="button" class="spot" data-place="2" aria-pressed="false">
-                  <span class="spot-number">2</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-                <button
-                  type="button"
-                  class="spot is-unavailable"
-                  data-place="3"
-                  aria-pressed="false"
-                  disabled
-                >
-                  <span class="spot-number">3</span>
-                  <span class="spot-status">Indisponible</span>
-                </button>
-                <button type="button" class="spot" data-place="4" aria-pressed="false">
-                  <span class="spot-number">4</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="central-alley" aria-hidden="true">
-              <span></span>
-              Allée centrale
-              <span></span>
-            </div>
-
-            <div class="plan-zone">
-              <div class="zone-label">Zone B</div>
-              <div class="spot-row">
-                <button type="button" class="spot" data-place="5" aria-pressed="false">
-                  <span class="spot-number">5</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-                <button
-                  type="button"
-                  class="spot is-unavailable"
-                  data-place="6"
-                  aria-pressed="false"
-                  disabled
-                >
-                  <span class="spot-number">6</span>
-                  <span class="spot-status">Indisponible</span>
-                </button>
-                <button type="button" class="spot" data-place="7" aria-pressed="false">
-                  <span class="spot-number">7</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-                <button type="button" class="spot" data-place="8" aria-pressed="false">
-                  <span class="spot-number">8</span>
-                  <span class="spot-status">Disponible</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="plan-footer" aria-hidden="true">
-              <span>Parking</span>
-              <span>Sanitaires</span>
-              <span>Sortie</span>
-            </div>
+            <svg
+              id="brocante-map"
+              class="brocante-map"
+              role="group"
+              aria-label="Plan interactif des emplacements de brocante"
+            ></svg>
           </div>
 
           <p class="map-hint" id="map-hint">
-            Cliquez sur un emplacement numéroté pour commencer votre réservation.
+            Cliquez sur un emplacement du plan pour commencer votre réservation.
           </p>
         </section>
 
@@ -185,6 +123,7 @@
       </section>
     </div>
 
+    <script src="places.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
