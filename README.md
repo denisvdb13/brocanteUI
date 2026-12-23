@@ -6,8 +6,8 @@ Le projet visera une intégration dans un site WordPress, avec une validation hu
 
 ## Mock actuel
 
-- Carte Google Maps avec les 69 polygones du KML superposés : `D01` à `D34` et `G01` à `G35`.
-- Plan SVG de secours généré à partir du même KML si Google Maps n’est pas configuré ou ne peut pas être chargé.
+- Carte Leaflet avec un fond OpenStreetMap et les 69 polygones du KML superposés : `D01` à `D34` et `G01` à `G35`.
+- Plan SVG de secours généré à partir du même KML si Leaflet ne peut pas être chargé.
 - Sélection d’un ou plusieurs emplacements directement sur la carte.
 - Formulaire obligatoire pour le nom, le prénom et l’adresse e-mail.
 - Récapitulatif avant confirmation définitive.
@@ -15,15 +15,11 @@ Le projet visera une intégration dans un site WordPress, avec une validation hu
 - E-mail de validation simulé avec le template « Réservation en cours de validation ».
 - Aucun e-mail réel n’est envoyé et aucune donnée n’est envoyée à un serveur.
 
-## Configuration Google Maps
-
-Copiez `config.local.example.js` en `config.local.js`, puis renseignez `googleMapsApiKey` avec une clé ayant accès à l’API Maps JavaScript. Ce fichier local est ignoré par Git et ne doit pas être commité.
-
-Sans clé configurée, le plan SVG de secours reste utilisable et un message l’indique.
+Leaflet est chargé depuis unpkg et les tuiles OpenStreetMap sont utilisées avec leur attribution. Une connexion réseau est donc nécessaire pour afficher le fond de carte ; le plan SVG de secours reste disponible sans Leaflet.
 
 ## Données du plan
 
-Le fichier `places.js` contient les polygones projetés pour le plan SVG et les coordonnées GPS pour Google Maps. Pour le régénérer après modification du KML :
+Le fichier `places.js` contient les polygones projetés pour le plan SVG et les coordonnées GPS utilisées pour créer les couches GeoJSON dans Leaflet. Pour le régénérer après modification du KML :
 
 ```bash
 python3 scripts/generate_places.py

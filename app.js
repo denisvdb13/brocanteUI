@@ -2,8 +2,8 @@ const reservations = [];
 const unavailablePlaceIds = new Set();
 const placeById = new Map(brocanteMap.places.map((place) => [place.id, place]));
 const mapElements = new Map();
-const googlePolygons = new Map();
-const googleMarkers = new Map();
+const leafletPolygons = new Map();
+const leafletMarkers = new Map();
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 const emailTemplates = {
@@ -21,7 +21,7 @@ const successTemplate =
   'Votre réservation a bien été enregistrée et est en cours de validation par un responsable.';
 
 const mapSvg = document.getElementById('brocante-map');
-const googleMapElement = document.getElementById('google-map');
+const leafletMapElement = document.getElementById('leaflet-map');
 const mapStatus = document.getElementById('map-status');
 const overlay = document.getElementById('overlay');
 const overlayContent = document.getElementById('overlay-content');
@@ -33,7 +33,7 @@ const toast = document.getElementById('toast');
 let draft = null;
 let lastFocusedElement = null;
 let toastTimer = null;
-let googleMapInstance = null;
+let leafletMapInstance = null;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => {
@@ -166,18 +166,14 @@ function buildMap() {
   mapSvg.appendChild(placesGroup);
 }
 
-function getGoogleMapsApiKey() {
-  return String(window.BROCANTE_CONFIG?.googleMapsApiKey || '').trim();
-}
-
 function showMapFallback(message) {
-  googleMapElement.hidden = true;
+  leafletMapElement.hidden = true;
   mapSvg.hidden = false;
   mapStatus.textContent = message;
   mapStatus.hidden = false;
 }
 
-function getGooglePlaceStyle(placeId) {
+function getLeafletPlaceStyle(placeId) {
   const unavailable = unavailablePlaceIds.has(placeId);
   const reserved = isPlaceReserved(placeId);
   const pending = Boolean(draft?.pending && draft.savedSpots.includes(placeId));
@@ -185,168 +181,127 @@ function getGooglePlaceStyle(placeId) {
 
   if (unavailable) {
     return {
+      color: '#d4d8d4',
       fillColor: '#e7e9e6',
-      strokeColor: '#d4d8d4',
-      labelColor: '#7c8580',
+      labelClass: 'is-unavailable',
       disabled: true,
     };
   }
 
   if (pending || selected || reserved) {
     return {
+      color: '#c77b36',
       fillColor: '#fff0df',
-      strokeColor: '#c77b36',
-      labelColor: '#85501f',
+      labelClass: reserved ? 'is-reserved' : pending ? 'is-pending' : 'is-selected',
       disabled: reserved,
     };
   }
 
   return {
+    color: '#1f6a4d',
     fillColor: '#ffffff',
-    strokeColor: '#1f6a4d',
-    labelColor: '#15513a',
+    labelClass: '',
     disabled: false,
   };
 }
 
-function updateGoogleMapStyles() {
-  if (!googleMapInstance) {
+function createPlaceIcon(place, style) {
+  return window.L.divIcon({
+    className: `place-marker ${style.labelClass}`.trim(),
+    html: escapeHtml(place.id),
+    iconSize: [34, 20],
+    iconAnchor: [17, 10],
+  });
+}
+
+function updateLeafletMapStyles() {
+  if (!leafletMapInstance) {
     return;
   }
 
   brocanteMap.places.forEach((place) => {
-    const style = getGooglePlaceStyle(place.id);
-    googlePolygons.get(place.id)?.setOptions({
+    const style = getLeafletPlaceStyle(place.id);
+    leafletPolygons.get(place.id)?.setStyle({
+      color: style.color,
       fillColor: style.fillColor,
+      weight: 2,
       fillOpacity: 0.65,
-      strokeColor: style.strokeColor,
-      strokeOpacity: 1,
-      strokeWeight: 2,
-      clickable: !style.disabled,
     });
-    googleMarkers.get(place.id)?.setOptions({
-      visible: true,
-      label: {
-        text: place.id,
-        color: style.labelColor,
-        fontSize: '11px',
-        fontWeight: '700',
-      },
-      icon: {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        fillColor: style.fillColor,
-        fillOpacity: 0.9,
-        strokeColor: style.strokeColor,
-        strokeWeight: 2,
-        scale: 11,
-      },
-    });
+    leafletMarkers.get(place.id)?.setIcon(createPlaceIcon(place, style));
   });
 }
 
-function createGoogleOverlay() {
-  const bounds = new window.google.maps.LatLngBounds();
-
-  brocanteMap.places.forEach((place) => {
-    place.coordinates.forEach((coordinate) => bounds.extend(coordinate));
-
-    const polygon = new window.google.maps.Polygon({
-      paths: place.coordinates,
-      strokeWeight: 2,
-    });
-    polygon.setMap(googleMapInstance);
-    polygon.addListener('click', () => handleSpotClick(place.id));
-    googlePolygons.set(place.id, polygon);
-
-    const marker = new window.google.maps.Marker({
-      position: place.center,
-      map: googleMapInstance,
-      clickable: false,
-      visible: false,
-      title: `${place.id} — ${place.description}`,
-    });
-    googleMarkers.set(place.id, marker);
+function createLeafletOverlay() {
+  const features = brocanteMap.places.map((place) => {
+    const ring = place.coordinates.map((point) => [point.lng, point.lat]);
+    ring.push(ring[0]);
+    return {
+      type: 'Feature',
+      properties: { id: place.id },
+      geometry: { type: 'Polygon', coordinates: [ring] },
+    };
   });
 
-  googleMapInstance.fitBounds(bounds, 40);
-  updateGoogleMapStyles();
+  leafletMapInstance = window.L.map(leafletMapElement, {
+    zoomControl: true,
+    scrollWheelZoom: true,
+  });
+
+  window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(leafletMapInstance);
+
+  const placesLayer = window.L.geoJSON(
+    { type: 'FeatureCollection', features },
+    {
+      style: (feature) => {
+        const style = getLeafletPlaceStyle(feature.properties.id);
+        return {
+          color: style.color,
+          fillColor: style.fillColor,
+          weight: 2,
+          fillOpacity: 0.65,
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const place = placeById.get(feature.properties.id);
+        leafletPolygons.set(place.id, layer);
+        layer.on('click', () => handleSpotClick(place.id));
+        layer.bindTooltip(`${place.id} — ${place.description}`, { sticky: true });
+
+        const marker = window.L.marker(place.center, {
+          icon: createPlaceIcon(place, getLeafletPlaceStyle(place.id)),
+          interactive: false,
+          keyboard: false,
+          title: `${place.id} — ${place.description}`,
+        }).addTo(leafletMapInstance);
+        leafletMarkers.set(place.id, marker);
+      },
+    }
+  ).addTo(leafletMapInstance);
+
+  leafletMapInstance.fitBounds(placesLayer.getBounds(), { padding: [40, 40] });
+  updateLeafletMapStyles();
 }
 
-function initializeGoogleMap() {
-  if (googleMapInstance) {
+function initializeLeafletMap() {
+  if (leafletMapInstance) {
     return;
   }
 
-  const center = {
-    lat:
-      brocanteMap.places.reduce((total, place) => total + place.center.lat, 0) /
-      brocanteMap.places.length,
-    lng:
-      brocanteMap.places.reduce((total, place) => total + place.center.lng, 0) /
-      brocanteMap.places.length,
-  };
+  if (!window.L) {
+    showMapFallback(
+      'Leaflet ne peut pas être chargé. Le plan SVG de secours est affiché.'
+    );
+    return;
+  }
 
-  googleMapElement.hidden = false;
+  leafletMapElement.hidden = false;
   mapSvg.hidden = true;
   mapStatus.hidden = true;
-
-  googleMapInstance = new window.google.maps.Map(googleMapElement, {
-    center,
-    zoom: 17,
-    mapTypeControl: false,
-    streetViewControl: false,
-    fullscreenControl: false,
-  });
-  createGoogleOverlay();
-}
-
-function loadGoogleMaps() {
-  const apiKey = getGoogleMapsApiKey();
-
-  if (!apiKey || apiKey === 'VOTRE_CLE_API_GOOGLE_MAPS') {
-    showMapFallback(
-      'Google Maps n’est pas configuré. Le plan SVG de secours est affiché. Ajoutez votre clé dans config.local.js pour activer la carte.'
-    );
-    return;
-  }
-
-  if (window.google?.maps) {
-    initializeGoogleMap();
-    return;
-  }
-
-  mapStatus.textContent = 'Chargement de Google Maps…';
-  mapStatus.hidden = false;
-
-  const callbackName = 'initBrocanteGoogleMap';
-  window[callbackName] = () => {
-    try {
-      initializeGoogleMap();
-    } catch (error) {
-      console.error('Erreur d’initialisation de Google Maps', error);
-      showMapFallback(
-        'Google Maps ne peut pas être initialisé. Le plan SVG de secours est affiché.'
-      );
-    }
-  };
-  window.gm_authFailure = () => {
-    showMapFallback(
-      'La clé API Google Maps est invalide. Le plan SVG de secours est affiché.'
-    );
-  };
-
-  const script = document.createElement('script');
-  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
-    apiKey
-  )}&callback=${callbackName}`;
-  script.async = true;
-  script.defer = true;
-  script.onerror = () => {
-    showMapFallback(
-      'Impossible de charger Google Maps. Le plan SVG de secours est affiché.'
-    );
-  };
-  document.head.appendChild(script);
+  createLeafletOverlay();
 }
 
 function showOverlay() {
@@ -397,7 +352,7 @@ function renderMap() {
     elements.polygon.setAttribute('tabindex', disabled ? '-1' : '0');
   });
 
-  updateGoogleMapStyles();
+  updateLeafletMapStyles();
 
   if (draft?.pending) {
     mapHint.textContent = `La sélection ${formatPlaceList(
@@ -698,4 +653,4 @@ document.addEventListener('keydown', (event) => {
 buildMap();
 renderMap();
 renderReservations();
-loadGoogleMaps();
+initializeLeafletMap();

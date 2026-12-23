@@ -8,6 +8,10 @@
       content="Mock d’interface pour réserver un emplacement de brocante sur un plan interactif."
     />
     <title>Réserver une place — Brocante UI</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -53,12 +57,12 @@
           <div class="map-canvas">
             <div class="map-toolbar">
               <span>69 emplacements · 4 x 2 m</span>
-              <span>Fond Google Maps · emplacements KML</span>
+              <span>Fond OpenStreetMap · emplacements KML</span>
             </div>
             <div
-              id="google-map"
-              class="google-map"
-              aria-label="Carte Google Maps des emplacements de brocante"
+              id="leaflet-map"
+              class="leaflet-map"
+              aria-label="Carte OpenStreetMap des emplacements de brocante"
               hidden
             ></div>
             <svg
@@ -130,7 +134,7 @@
       </section>
     </div>
 
-    <script src="config.local.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="places.js"></script>
     <script src="app.js"></script>
   </body>

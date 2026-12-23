@@ -228,6 +228,8 @@ h2 {
 }
 
 .map-canvas {
+  position: relative;
+  z-index: 0;
   overflow: hidden;
   margin-top: 1.5rem;
   border: 1px solid #d8ded6;
@@ -246,7 +248,7 @@ h2 {
   font-weight: 700;
 }
 
-.google-map {
+.leaflet-map {
   width: 100%;
   height: 700px;
 }
@@ -346,6 +348,33 @@ h2 {
 
 .place.is-unavailable .spot-label {
   fill: #7c8580;
+}
+
+.place-marker {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgba(33, 53, 45, 0.18);
+  color: var(--primary-dark);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.place-marker.is-selected,
+.place-marker.is-pending,
+.place-marker.is-reserved {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #85501f;
+}
+
+.place-marker.is-unavailable {
+  border-color: #d4d8d4;
+  background: #e7e9e6;
+  color: #7c8580;
 }
 
 .map-hint {
@@ -764,7 +793,7 @@ h2 {
     gap: 0.25rem;
   }
 
-  .google-map {
+  .leaflet-map {
     height: 600px;
   }
 
