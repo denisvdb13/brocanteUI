@@ -6,7 +6,7 @@ Le projet visera une intégration dans un site WordPress, avec une validation hu
 
 ## Mock actuel
 
-- Carte Leaflet avec un fond CARTO basé sur OpenStreetMap et les 69 polygones du KML superposés : `D01` à `D34` et `G01` à `G35`.
+- Carte Leaflet avec un fond Esri World Street Map et les 69 polygones du KML superposés : `D01` à `D34` et `G01` à `G35`.
 - Plan SVG de secours généré à partir du même KML si Leaflet ne peut pas être chargé.
 - Sélection d’un ou plusieurs emplacements directement sur la carte.
 - Formulaire obligatoire pour le nom, le prénom et l’adresse e-mail.
@@ -15,7 +15,7 @@ Le projet visera une intégration dans un site WordPress, avec une validation hu
 - E-mail de validation simulé avec le template « Réservation en cours de validation ».
 - Aucun e-mail réel n’est envoyé et aucune donnée n’est envoyée à un serveur.
 
-Leaflet est chargé depuis unpkg et le fond de carte utilise les tuiles CARTO avec l’attribution OpenStreetMap/CARTO. Une connexion réseau est donc nécessaire pour afficher le fond de carte ; le plan SVG de secours reste disponible sans Leaflet. Pour un site public à fort trafic, vérifiez les conditions d’utilisation du fournisseur de tuiles.
+Leaflet est chargé depuis unpkg et le fond de carte utilise les tuiles Esri World Street Map avec leur attribution Esri. Une connexion réseau est donc nécessaire pour afficher le fond de carte ; le plan SVG de secours reste disponible sans Leaflet. Pour un site public à fort trafic, vérifiez les conditions d’utilisation du fournisseur de tuiles.
 
 ## Données du plan
 

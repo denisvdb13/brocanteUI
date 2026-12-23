@@ -247,12 +247,14 @@ function createLeafletOverlay() {
     scrollWheelZoom: true,
   });
 
-  window.L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
-    subdomains: 'abcd',
-    maxZoom: 20,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-  }).addTo(leafletMapInstance);
+  window.L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    {
+      maxZoom: 19,
+      attribution:
+        'Tuiles &copy; <a href="https://www.esri.com/">Esri</a> et ses fournisseurs',
+    }
+  ).addTo(leafletMapInstance);
 
   const placesLayer = window.L.geoJSON(
     { type: 'FeatureCollection', features },
