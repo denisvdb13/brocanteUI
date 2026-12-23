@@ -75,12 +75,30 @@ def project_places(places):
         ]
         label_x = sum(point[0] for point in svg_points) / len(svg_points)
         label_y = sum(point[1] for point in svg_points) / len(svg_points)
+        coordinates = [
+            {"lat": round(latitude, 7), "lng": round(longitude, 7)}
+            for longitude, latitude in place["geoPoints"]
+        ]
+        center = {
+            "lat": round(
+                sum(latitude for _, latitude in place["geoPoints"])
+                / len(place["geoPoints"]),
+                7,
+            ),
+            "lng": round(
+                sum(longitude for longitude, _ in place["geoPoints"])
+                / len(place["geoPoints"]),
+                7,
+            ),
+        }
         result.append(
             {
                 "id": place["id"],
                 "name": place["name"],
                 "description": place["description"],
                 "zone": place["zone"],
+                "coordinates": coordinates,
+                "center": center,
                 "points": [[round(x, 2), round(y, 2)] for x, y in svg_points],
                 "label": [round(label_x, 2), round(label_y, 2)],
             }

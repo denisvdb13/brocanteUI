@@ -246,6 +246,21 @@ h2 {
   font-weight: 700;
 }
 
+.google-map {
+  width: 100%;
+  height: 700px;
+}
+
+.map-status {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e7c9a7;
+  background: var(--accent-soft);
+  color: #85501f;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
 .brocante-map {
   display: block;
   width: 100%;
@@ -292,10 +307,9 @@ h2 {
 }
 
 .spot[aria-disabled="false"]:hover,
-.spot[aria-disabled="false"]:focus {
+.spot[aria-disabled="false"]:focus-visible {
   fill: var(--primary-soft);
   stroke: var(--primary-dark);
-  stroke-width: 3;
   outline: none;
 }
 
@@ -308,10 +322,7 @@ h2 {
 .place.is-reserved .spot {
   fill: var(--accent-soft);
   stroke: var(--accent);
-}
-
-.place.is-reserved .spot {
-  stroke-width: 3;
+  stroke-width: 2;
 }
 
 .place.is-unavailable .spot {
@@ -751,6 +762,10 @@ h2 {
   .map-toolbar {
     display: grid;
     gap: 0.25rem;
+  }
+
+  .google-map {
+    height: 600px;
   }
 
   .brocante-map {

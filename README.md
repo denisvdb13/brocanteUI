@@ -1,21 +1,29 @@
 # Brocante UI
 
-Mock d’interface pour réserver des emplacements de brocante sur un plan interactif.
+Mock d’interface pour réserver des emplacements de brocante sur une carte interactive.
 
 Le projet visera une intégration dans un site WordPress, avec une validation humaine des réservations, une page de configuration et un stockage MySQL. La première version est un mock autonome avec un stockage temporaire dans le navigateur.
 
 ## Mock actuel
 
-- Plan SVG généré depuis `data/brocante-boulevard-martin.kml`.
-- 69 emplacements cliquables : `D01` à `D34` et `G01` à `G35`.
-- Sélection d’un ou plusieurs polygones directement sur le plan, à la souris ou au clavier.
+- Carte Google Maps avec les 69 polygones du KML superposés : `D01` à `D34` et `G01` à `G35`.
+- Plan SVG de secours généré à partir du même KML si Google Maps n’est pas configuré ou ne peut pas être chargé.
+- Sélection d’un ou plusieurs emplacements directement sur la carte.
 - Formulaire obligatoire pour le nom, le prénom et l’adresse e-mail.
 - Récapitulatif avant confirmation définitive.
 - Réservations stockées uniquement dans un tableau JavaScript en mémoire.
 - E-mail de validation simulé avec le template « Réservation en cours de validation ».
 - Aucun e-mail réel n’est envoyé et aucune donnée n’est envoyée à un serveur.
 
-Le fichier `places.js` contient les polygones projetés dans le plan. Pour le régénérer après modification du KML :
+## Configuration Google Maps
+
+Copiez `config.local.example.js` en `config.local.js`, puis renseignez `googleMapsApiKey` avec une clé ayant accès à l’API Maps JavaScript. Ce fichier local est ignoré par Git et ne doit pas être commité.
+
+Sans clé configurée, le plan SVG de secours reste utilisable et un message l’indique.
+
+## Données du plan
+
+Le fichier `places.js` contient les polygones projetés pour le plan SVG et les coordonnées GPS pour Google Maps. Pour le régénérer après modification du KML :
 
 ```bash
 python3 scripts/generate_places.py

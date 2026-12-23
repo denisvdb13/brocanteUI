@@ -2,6 +2,8 @@ const reservations = [];
 const unavailablePlaceIds = new Set();
 const placeById = new Map(brocanteMap.places.map((place) => [place.id, place]));
 const mapElements = new Map();
+const googlePolygons = new Map();
+const googleMarkers = new Map();
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 const emailTemplates = {
@@ -19,6 +21,8 @@ const successTemplate =
   'Votre réservation a bien été enregistrée et est en cours de validation par un responsable.';
 
 const mapSvg = document.getElementById('brocante-map');
+const googleMapElement = document.getElementById('google-map');
+const mapStatus = document.getElementById('map-status');
 const overlay = document.getElementById('overlay');
 const overlayContent = document.getElementById('overlay-content');
 const mapHint = document.getElementById('map-hint');
@@ -29,6 +33,7 @@ const toast = document.getElementById('toast');
 let draft = null;
 let lastFocusedElement = null;
 let toastTimer = null;
+let googleMapInstance = null;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => {
@@ -161,6 +166,189 @@ function buildMap() {
   mapSvg.appendChild(placesGroup);
 }
 
+function getGoogleMapsApiKey() {
+  return String(window.BROCANTE_CONFIG?.googleMapsApiKey || '').trim();
+}
+
+function showMapFallback(message) {
+  googleMapElement.hidden = true;
+  mapSvg.hidden = false;
+  mapStatus.textContent = message;
+  mapStatus.hidden = false;
+}
+
+function getGooglePlaceStyle(placeId) {
+  const unavailable = unavailablePlaceIds.has(placeId);
+  const reserved = isPlaceReserved(placeId);
+  const pending = Boolean(draft?.pending && draft.savedSpots.includes(placeId));
+  const selected = Boolean(draft?.spots.includes(placeId));
+
+  if (unavailable) {
+    return {
+      fillColor: '#e7e9e6',
+      strokeColor: '#d4d8d4',
+      labelColor: '#7c8580',
+      disabled: true,
+    };
+  }
+
+  if (pending || selected || reserved) {
+    return {
+      fillColor: '#fff0df',
+      strokeColor: '#c77b36',
+      labelColor: '#85501f',
+      disabled: reserved,
+    };
+  }
+
+  return {
+    fillColor: '#ffffff',
+    strokeColor: '#1f6a4d',
+    labelColor: '#15513a',
+    disabled: false,
+  };
+}
+
+function updateGoogleMapStyles() {
+  if (!googleMapInstance) {
+    return;
+  }
+
+  brocanteMap.places.forEach((place) => {
+    const style = getGooglePlaceStyle(place.id);
+    googlePolygons.get(place.id)?.setOptions({
+      fillColor: style.fillColor,
+      fillOpacity: 0.65,
+      strokeColor: style.strokeColor,
+      strokeOpacity: 1,
+      strokeWeight: 2,
+      clickable: !style.disabled,
+    });
+    googleMarkers.get(place.id)?.setOptions({
+      visible: true,
+      label: {
+        text: place.id,
+        color: style.labelColor,
+        fontSize: '11px',
+        fontWeight: '700',
+      },
+      icon: {
+        path: window.google.maps.SymbolPath.CIRCLE,
+        fillColor: style.fillColor,
+        fillOpacity: 0.9,
+        strokeColor: style.strokeColor,
+        strokeWeight: 2,
+        scale: 11,
+      },
+    });
+  });
+}
+
+function createGoogleOverlay() {
+  const bounds = new window.google.maps.LatLngBounds();
+
+  brocanteMap.places.forEach((place) => {
+    place.coordinates.forEach((coordinate) => bounds.extend(coordinate));
+
+    const polygon = new window.google.maps.Polygon({
+      paths: place.coordinates,
+      strokeWeight: 2,
+    });
+    polygon.setMap(googleMapInstance);
+    polygon.addListener('click', () => handleSpotClick(place.id));
+    googlePolygons.set(place.id, polygon);
+
+    const marker = new window.google.maps.Marker({
+      position: place.center,
+      map: googleMapInstance,
+      clickable: false,
+      visible: false,
+      title: `${place.id} — ${place.description}`,
+    });
+    googleMarkers.set(place.id, marker);
+  });
+
+  googleMapInstance.fitBounds(bounds, 40);
+  updateGoogleMapStyles();
+}
+
+function initializeGoogleMap() {
+  if (googleMapInstance) {
+    return;
+  }
+
+  const center = {
+    lat:
+      brocanteMap.places.reduce((total, place) => total + place.center.lat, 0) /
+      brocanteMap.places.length,
+    lng:
+      brocanteMap.places.reduce((total, place) => total + place.center.lng, 0) /
+      brocanteMap.places.length,
+  };
+
+  googleMapElement.hidden = false;
+  mapSvg.hidden = true;
+  mapStatus.hidden = true;
+
+  googleMapInstance = new window.google.maps.Map(googleMapElement, {
+    center,
+    zoom: 17,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false,
+  });
+  createGoogleOverlay();
+}
+
+function loadGoogleMaps() {
+  const apiKey = getGoogleMapsApiKey();
+
+  if (!apiKey || apiKey === 'VOTRE_CLE_API_GOOGLE_MAPS') {
+    showMapFallback(
+      'Google Maps n’est pas configuré. Le plan SVG de secours est affiché. Ajoutez votre clé dans config.local.js pour activer la carte.'
+    );
+    return;
+  }
+
+  if (window.google?.maps) {
+    initializeGoogleMap();
+    return;
+  }
+
+  mapStatus.textContent = 'Chargement de Google Maps…';
+  mapStatus.hidden = false;
+
+  const callbackName = 'initBrocanteGoogleMap';
+  window[callbackName] = () => {
+    try {
+      initializeGoogleMap();
+    } catch (error) {
+      console.error('Erreur d’initialisation de Google Maps', error);
+      showMapFallback(
+        'Google Maps ne peut pas être initialisé. Le plan SVG de secours est affiché.'
+      );
+    }
+  };
+  window.gm_authFailure = () => {
+    showMapFallback(
+      'La clé API Google Maps est invalide. Le plan SVG de secours est affiché.'
+    );
+  };
+
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
+    apiKey
+  )}&callback=${callbackName}`;
+  script.async = true;
+  script.defer = true;
+  script.onerror = () => {
+    showMapFallback(
+      'Impossible de charger Google Maps. Le plan SVG de secours est affiché.'
+    );
+  };
+  document.head.appendChild(script);
+}
+
 function showOverlay() {
   if (overlay.hidden) {
     lastFocusedElement = document.activeElement;
@@ -208,6 +396,8 @@ function renderMap() {
     elements.polygon.setAttribute('aria-disabled', String(disabled));
     elements.polygon.setAttribute('tabindex', disabled ? '-1' : '0');
   });
+
+  updateGoogleMapStyles();
 
   if (draft?.pending) {
     mapHint.textContent = `La sélection ${formatPlaceList(
@@ -508,3 +698,4 @@ document.addEventListener('keydown', (event) => {
 buildMap();
 renderMap();
 renderReservations();
+loadGoogleMaps();

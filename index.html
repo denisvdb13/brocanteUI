@@ -53,14 +53,21 @@
           <div class="map-canvas">
             <div class="map-toolbar">
               <span>69 emplacements · 4 x 2 m</span>
-              <span>Plan généré depuis le KML</span>
+              <span>Fond Google Maps · emplacements KML</span>
             </div>
+            <div
+              id="google-map"
+              class="google-map"
+              aria-label="Carte Google Maps des emplacements de brocante"
+              hidden
+            ></div>
             <svg
               id="brocante-map"
               class="brocante-map"
               role="group"
               aria-label="Plan interactif des emplacements de brocante"
             ></svg>
+            <p id="map-status" class="map-status" role="status" hidden></p>
           </div>
 
           <p class="map-hint" id="map-hint">
@@ -123,6 +130,7 @@
       </section>
     </div>
 
+    <script src="config.local.js"></script>
     <script src="places.js"></script>
     <script src="app.js"></script>
   </body>
