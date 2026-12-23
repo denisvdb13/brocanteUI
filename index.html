@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Mock d’interface pour réserver un emplacement de brocante sur un plan interactif."
+    />
+    <title>Réserver une place — Brocante UI</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand" aria-label="Brocante UI">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span class="brand-name">
+          Brocante
+          <small>Réservation des emplacements</small>
+        </span>
+      </div>
+      <span class="mock-badge">Mock · données temporaires</span>
+    </header>
+
+    <main class="page-shell">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Plan interactif</p>
+        <h1 id="page-title">Réservez votre emplacement</h1>
+        <p class="intro-text">
+          Sélectionnez un ou plusieurs emplacements directement sur le plan, renseignez vos
+          informations puis envoyez votre demande de réservation.
+        </p>
+      </section>
+
+      <noscript>
+        <p class="noscript-message">Activez JavaScript pour utiliser le plan interactif.</p>
+      </noscript>
+
+      <div class="content-grid">
+        <section class="map-card" aria-labelledby="plan-title">
+          <div class="card-header">
+            <div>
+              <p class="section-kicker">Plan du site</p>
+              <h2 id="plan-title">Brocante — boulevard Martin</h2>
+            </div>
+            <div class="legend" aria-label="Légende du plan">
+              <span><i class="legend-dot available"></i>Disponible</span>
+              <span><i class="legend-dot pending"></i>En attente / validation</span>
+              <span><i class="legend-dot unavailable"></i>Indisponible</span>
+            </div>
+          </div>
+
+          <div class="map-canvas">
+            <div class="map-toolbar">
+              <span>69 emplacements · 4 x 2 m</span>
+              <span>Fond Esri · emplacements KML</span>
+            </div>
+            <div
+              id="leaflet-map"
+              class="leaflet-map"
+              aria-label="Carte Esri des emplacements de brocante"
+              hidden
+            ></div>
+            <p id="map-status" class="map-status" role="status" hidden></p>
+          </div>
+
+          <p class="map-hint" id="map-hint">
+            Cliquez sur un rectangle de la carte pour commencer votre réservation.
+          </p>
+        </section>
+
+        <aside class="sidebar" aria-label="Informations sur la réservation">
+          <section class="side-card">
+            <p class="section-kicker">Simple et rapide</p>
+            <h2>Comment ça marche ?</h2>
+            <ol class="steps-list">
+              <li>
+                <span>1</span>
+                <p>Sélectionnez un ou plusieurs emplacements sur le plan.</p>
+              </li>
+              <li>
+                <span>2</span>
+                <p>Indiquez votre nom, votre prénom et votre adresse e-mail.</p>
+              </li>
+              <li>
+                <span>3</span>
+                <p>Votre demande sera ensuite validée par un responsable.</p>
+              </li>
+            </ol>
+          </section>
+
+          <section class="side-card reservations-card">
+            <div class="side-card-header">
+              <h2>Réservations mock</h2>
+              <span class="count-badge" id="reservations-count">0</span>
+            </div>
+            <div id="reservations-list" class="reservations-list" aria-live="polite">
+              <p class="empty-state">Aucune réservation enregistrée pour le moment.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="overlay-backdrop" data-action="cancel"></div>
+      <section
+        class="overlay-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="overlay-title"
+      >
+        <button
+          type="button"
+          class="overlay-close"
+          data-action="cancel"
+          aria-label="Fermer la fenêtre"
+        >
+          ×
+        </button>
+        <div id="overlay-content"></div>
+      </section>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="places.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
